@@ -97,7 +97,7 @@
     archNote: 'Entre os vencedores com p < 0,05 do holdout, o lift observado médio é {r} em log-odds e o encolhido {s}: o vencedor típico exagera cerca de {x} vezes.',
     data: 'Base', sets: {simulator: 'Simulador de assinatura (verdade conhecida)', hillstrom: 'Hillstrom: e-mail e visita', criteo: 'Criteo: anúncio e visita (amostra de 1 milhão)'},
     lnames: {s: 'S-learner', t: 'T-learner', x: 'X-learner', dr: 'DR-learner', r: 'R-learner', grf: 'Causal forest (grf, R)'},
-    share: 'Parcela tratada, em ordem de efeito previsto', incr: 'Ganho por usuário da base', qiniT: 'Curva Qini: ganho incremental ao tratar os de maior efeito previsto',
+    share: 'Parcela tratada, em ordem de efeito previsto', incr: 'Ganho por 1.000 usuários da base', qiniT: 'Curva Qini: ganho incremental ao tratar os de maior efeito previsto',
     gatesT: 'Efeito médio por quintil do efeito previsto (melhor método), com intervalo de 95%', quint: 'Quintil', budget: 'Orçamento: parcela tratada',
     lHead: ['Método', 'AUUC', 'BLP: heterogeneidade (b2)', 'p de b2', 'Erro do efeito (PEHE)', 'Ganho por 1.000 usuários'],
     arm: {control: 'Controle', treatment: 'Variante'}, exp: 'Experimento', exps: {coach: 'Onboarding com coach', discount: 'Desconto no primeiro mês'},
@@ -127,7 +127,7 @@
     archNote: 'Among the holdout winners with p < 0.05, the mean observed lift is {r} in log-odds and the shrunk one {s}: the typical winner exaggerates about {x} times.',
     data: 'Data', sets: {simulator: 'Subscription simulator (known truth)', hillstrom: 'Hillstrom: e-mail and visits', criteo: 'Criteo: ad and visits (1 million sample)'},
     lnames: {s: 'S-learner', t: 'T-learner', x: 'X-learner', dr: 'DR-learner', r: 'R-learner', grf: 'Causal forest (grf, R)'},
-    share: 'Share treated, in order of predicted effect', incr: 'Gain per user of the base', qiniT: 'Qini curve: incremental gain from treating the highest predicted effects first',
+    share: 'Share treated, in order of predicted effect', incr: 'Gain per 1,000 users of the base', qiniT: 'Qini curve: incremental gain from treating the highest predicted effects first',
     gatesT: 'Average effect by quintile of predicted effect (best method), with 95% interval', quint: 'Quintile', budget: 'Budget: share treated',
     lHead: ['Method', 'AUUC', 'BLP: heterogeneity (b2)', 'p of b2', 'Effect error (PEHE)', 'Gain per 1,000 users'],
     arm: {control: 'Control', treatment: 'Variant'}, exp: 'Experiment', exps: {coach: 'Onboarding with a coach', discount: 'First-month discount'},
@@ -200,7 +200,7 @@
       var pb = B.probBBeatsA(ca, na, cb, nb), L = B.expectedLoss(ca, na, cb, nb), R = B.rope(ca, na, cb, nb, rope), bf = B.srm(na, nb);
       kP.v.textContent = pct(pb); kP.s.textContent = '';
       kD.v.textContent = fmt(100 * R.diff, 2) + ' ' + T.pts; kD.s.textContent = fmt(100 * R.lo, 2) + ' ' + (PT ? 'a' : 'to') + ' ' + fmt(100 * R.hi, 2);
-      kA.v.textContent = fmt(100 * L[0], 3) + ' ' + T.pts; kB.v.textContent = fmt(100 * L[1], 3) + ' ' + T.pts;
+      kA.v.textContent = fmt(Math.max(0, 100 * L[0]), 3) + ' ' + T.pts; kB.v.textContent = fmt(Math.max(0, 100 * L[1]), 3) + ' ' + T.pts;
       kS.v.textContent = bf < 0.01 ? '< 0,01'.replace(',', PT ? ',' : '.') : fmt(bf, 2); kS.s.textContent = bf > 10 ? T.srmBad : T.srmOk;
       dec.textContent = T.dec[R.decision];
       var ra = (ca + 1) / (na + 2), rb = (cb + 1) / (nb + 2), sd = Math.max(Math.sqrt(ra * (1 - ra) / na), Math.sqrt(rb * (1 - rb) / nb));
@@ -292,7 +292,7 @@
     var sD = control(ctl, T.data, select(['simulator', 'hillstrom', 'criteo'].map(function (k) { return [k, T.sets[k]]; }), 'hillstrom'));
     var bO = el('output'), sBu = control(ctl, T.budget, select([[0, '10%'], [1, '25%'], [2, '50%']], 0));
     p.appendChild(el('h4', {}, T.qiniT));
-    var ch = new Chart(box(p, 'abx-chart-s'), {type: 'line', data: {labels: [], datasets: []}, options: opts(function (v) { return fmt(1000 * v, 1) + '‰'; }, T.share)});
+    var ch = new Chart(box(p, 'abx-chart-s'), {type: 'line', data: {labels: [], datasets: []}, options: opts(function (v) { return fmt(1000 * v, 0); }, T.share, T.incr)});
     var tw = el('div'); p.appendChild(tw);
     p.appendChild(el('h4', {}, T.gatesT));
     var gch = new Chart(box(p, 'abx-chart-s'), {type: 'bar', data: {labels: [1, 2, 3, 4, 5], datasets: [{label: '', data: [], backgroundColor: C.main, borderRadius: 4},
