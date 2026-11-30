@@ -14,8 +14,11 @@
   };
   B.lbeta = function (a, b) { return B.lgamma(a) + B.lgamma(b) - B.lgamma(a + b); };
   function pGreater(a1, b1, a2, b2) {
-    var s = 0, c = B.lbeta(a1, b1);
-    for (var i = 0; i < a2; i++) s += Math.exp(B.lbeta(a1 + i, b1 + b2) - Math.log(b2 + i) - B.lbeta(1 + i, b2) - c);
+    // the terms rise to one peak and fall: start there and walk both ways by their ratio, so large samples stay fast
+    var N = a1 + b1 + b2, m = Math.min(a2 - 1, Math.max(0, Math.ceil((a1 * b2 - N) / (b1 + 1))));
+    var t0 = Math.exp(B.lbeta(a1 + m, b1 + b2) - Math.log(b2 + m) - B.lbeta(1 + m, b2) - B.lbeta(a1, b1)), s = t0, t = t0, i;
+    for (i = m; i < a2 - 1 && t > 1e-22 * t0; i++) { t *= (a1 + i) / (N + i) * ((b2 + i) / (1 + i)); s += t; }
+    for (t = t0, i = m; i > 0 && t > 1e-22 * t0; i--) { t *= (N + i - 1) / (a1 + i - 1) * (i / (b2 + i - 1)); s += t; }
     return s;
   }
   B.probBBeatsA = function (ca, na, cb, nb) { return pGreater(1 + ca, 1 + na - ca, 1 + cb, 1 + nb - cb); };
@@ -70,6 +73,11 @@
     var v = 2 * base * (1 - base) * (1 - vr), z = B.nppf(1 - alpha / 2) + B.nppf(power);
     return Math.ceil(z * z * v / (mde * mde));
   };
+  // checks on what is typed, before any calculation
+  B.validCounts = function (c, n) {
+    return c !== '' && n !== '' && Number.isInteger(+c) && Number.isInteger(+n) && +n >= 1 && +n <= 1e8 && +c >= 0 && +c <= +n;
+  };
+  B.validPlan = function (base, lift, traffic) { return +base >= 0.1 && +base <= 99 && +lift >= 0.1 && +base * (1 + lift / 100) <= 99.9 && +traffic >= 1; };
   if (typeof module !== 'undefined') { module.exports = B; return; }
 
   var root = document.getElementById('abx-app');
@@ -79,6 +87,8 @@
     tabs: ['Calculadora bayesiana', 'Espiar o teste', 'Planejador', 'Arquivo de testes', 'Quem tratar', 'Retenção e LTV'],
     loading: 'Carregando...', usersA: 'Usuários, controle (A)', convA: 'Conversões, controle', usersB: 'Usuários, variante (B)', convB: 'Conversões, variante',
     rope: 'Menor diferença que importa (pontos percentuais)', pB: 'Chance de B ser melhor', diff: 'Diferença B menos A (95%)', lossA: 'Perda esperada ficando com A', lossB: 'Perda esperada escolhendo B',
+    badCounts: 'Confira os campos: números inteiros, usuários de 1 a 100 milhões e conversões de 0 até o número de usuários do braço.',
+    badPlan: 'Confira os campos: conversão de 0,1% a 99%, lift de pelo menos 0,1% (sem passar de 99,9% de conversão na variante) e pelo menos 1 usuário por dia.',
     srm: 'Divisão dos braços (fator de Bayes)', srmOk: 'divisão ok', srmBad: 'divisão suspeita', pts: 'p.p.', post: 'Distribuição a posteriori da taxa de conversão', rate: 'Taxa de conversão',
     shr: 'Com o prior do arquivo de testes (lift relativo)', raw: 'lift observado', shrunk: 'lift encolhido', pPos: 'chance de lift positivo',
     dec: {'B better': 'Lance a variante: todo o intervalo está acima da menor diferença que importa.', 'A better': 'Fique com o controle: todo o intervalo está abaixo da menor diferença que importa.',
@@ -109,6 +119,8 @@
     tabs: ['Bayesian calculator', 'Peeking', 'Planner', 'Test archive', 'Who to treat', 'Retention and LTV'],
     loading: 'Loading...', usersA: 'Users, control (A)', convA: 'Conversions, control', usersB: 'Users, variant (B)', convB: 'Conversions, variant',
     rope: 'Smallest difference that matters (percentage points)', pB: 'Chance that B is better', diff: 'Difference B minus A (95%)', lossA: 'Expected loss keeping A', lossB: 'Expected loss choosing B',
+    badCounts: 'Check the fields: whole numbers, users from 1 to 100 million and conversions from 0 to the number of users in the arm.',
+    badPlan: 'Check the fields: conversion from 0.1% to 99%, a lift of at least 0.1% (without passing 99.9% conversion in the variant) and at least 1 user per day.',
     srm: 'Split between arms (Bayes factor)', srmOk: 'split looks fine', srmBad: 'split is suspect', pts: 'pts', post: 'Posterior distribution of the conversion rate', rate: 'Conversion rate',
     shr: 'With the prior from the test archive (relative lift)', raw: 'observed lift', shrunk: 'shrunk lift', pPos: 'chance the lift is positive',
     dec: {'B better': 'Ship the variant: the whole interval is above the smallest difference that matters.', 'A better': 'Keep control: the whole interval is below the smallest difference that matters.',
@@ -156,7 +168,7 @@
   var tc = function () { return getComputedStyle(root).color; };
   function opts(yfmt, xTitle, yTitle) {
     var c = tc();
-    return {responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
+    return {locale: PT ? 'pt-BR' : 'en-US', responsive: true, maintainAspectRatio: false, animation: false, interaction: {mode: 'index', intersect: false},
       plugins: {legend: {labels: {color: c, boxWidth: 14, filter: function (i) { return i.text; }}}},
       scales: {x: {title: {display: !!xTitle, text: xTitle, color: c}, ticks: {color: c, maxTicksLimit: 10, maxRotation: 0}, grid: {display: false}},
         y: {title: {display: !!yTitle, text: yTitle, color: c}, ticks: yfmt ? {color: c, callback: yfmt} : {color: c}, grid: {color: 'rgba(127,127,127,.15)'}}}};
@@ -195,13 +207,18 @@
     p.appendChild(el('p', {class: 'abx-note'}, T.calcNote));
     function dens(c, n, x) { var a = 1 + c, b = 1 + n - c; return Math.exp((a - 1) * Math.log(x) + (b - 1) * Math.log(1 - x) - B.lbeta(a, b)); }
     function update() {
-      var na = Math.max(1, Math.round(+nA.value)), ca = Math.min(na, Math.max(0, Math.round(+cA.value))), nb = Math.max(1, Math.round(+nB.value)), cb = Math.min(nb, Math.max(0, Math.round(+cB.value)));
       var rope = +rp.value / 100; rO.textContent = fmt(+rp.value, 1) + ' ' + T.pts;
+      if (!B.validCounts(cA.value, nA.value) || !B.validCounts(cB.value, nB.value)) {
+        [kP, kD, kA, kB, kS, kR, kH, kQ].forEach(function (k) { k.v.textContent = 'n/a'; k.s.textContent = ''; });
+        dec.textContent = T.badCounts; ch.data.labels = []; ch.data.datasets.forEach(function (d) { d.data = []; }); ch.update();
+        return;
+      }
+      var na = +nA.value, ca = +cA.value, nb = +nB.value, cb = +cB.value;
       var pb = B.probBBeatsA(ca, na, cb, nb), L = B.expectedLoss(ca, na, cb, nb), R = B.rope(ca, na, cb, nb, rope), bf = B.srm(na, nb);
       kP.v.textContent = pct(pb); kP.s.textContent = '';
       kD.v.textContent = fmt(100 * R.diff, 2) + ' ' + T.pts; kD.s.textContent = fmt(100 * R.lo, 2) + ' ' + (PT ? 'a' : 'to') + ' ' + fmt(100 * R.hi, 2);
       kA.v.textContent = fmt(Math.max(0, 100 * L[0]), 3) + ' ' + T.pts; kB.v.textContent = fmt(Math.max(0, 100 * L[1]), 3) + ' ' + T.pts;
-      kS.v.textContent = bf < 0.01 ? '< 0,01'.replace(',', PT ? ',' : '.') : fmt(bf, 2); kS.s.textContent = bf > 10 ? T.srmBad : T.srmOk;
+      kS.v.textContent = bf < 0.01 ? '< 0,01'.replace(',', PT ? ',' : '.') : bf > 1000 ? '> ' + fmt(1000) : fmt(bf, 2); kS.s.textContent = bf > 10 ? T.srmBad : T.srmOk;
       dec.textContent = T.dec[R.decision];
       var ra = (ca + 1) / (na + 2), rb = (cb + 1) / (nb + 2), sd = Math.max(Math.sqrt(ra * (1 - ra) / na), Math.sqrt(rb * (1 - rb) / nb));
       var lo = Math.max(1e-6, Math.min(ra, rb) - 5 * sd), hi = Math.min(1 - 1e-6, Math.max(ra, rb) + 5 * sd), xs = [];
@@ -245,6 +262,7 @@
     var cO = el('output'), sC = control(ctl, T.cuped, range(0, 60, 5, 0), cO);
     var cards = el('div', {class: 'abx-cards'}); p.appendChild(cards);
     var kN = card(cards, T.days80);
+    var msg = el('p', {class: 'abx-dec'}, T.badPlan); p.appendChild(msg);
     p.appendChild(el('h4', {}, T.assT));
     var ch = new Chart(box(p, 'abx-chart-s'), {type: 'line', data: {labels: [], datasets: [
       {label: T.flat, data: [], borderColor: C.grey, borderWidth: 2, pointRadius: 0}, {label: T.arch, data: [], borderColor: C.main, borderWidth: 2, pointRadius: 0}]},
@@ -252,9 +270,12 @@
     ch.options.scales.y.min = 0; ch.options.scales.y.max = 1;
     p.appendChild(el('p', {class: 'abx-note'}, T.planNote));
     function update() {
-      var base = Math.min(0.99, Math.max(0.001, +sB.value / 100)), rel = +sM.value / 100, traffic = Math.max(1, +sT.value), vr = +sC.value / 100;
       cO.textContent = sC.value + '%';
-      var p1 = Math.min(0.999, base * (1 + rel)), mde = p1 - base;
+      var ok = B.validPlan(sB.value, sM.value, sT.value);
+      msg.style.display = ok ? 'none' : '';
+      if (!ok) { kN.v.textContent = 'n/a'; kN.s.textContent = ''; ch.data.labels = []; ch.data.datasets.forEach(function (d) { d.data = []; }); ch.update(); return; }
+      var base = +sB.value / 100, rel = +sM.value / 100, traffic = +sT.value, vr = +sC.value / 100;
+      var p1 = base * (1 + rel), mde = p1 - base;
       var n = B.classicalN(base, mde, 0.05, 0.8, vr), days = Math.ceil(n / traffic);
       kN.v.textContent = fmt(days); kN.s.textContent = fmt(n) + ' ' + T.usersArm;
       var dLog = Math.log(p1 / (1 - p1)) - Math.log(base / (1 - base)), maxD = Math.max(14, Math.min(365, Math.ceil(days * 2.5))), xs = [], a1 = [], a2 = [];
