@@ -87,6 +87,7 @@
     tabs: ['Calculadora bayesiana', 'Espiar o teste', 'Planejador', 'Arquivo de testes', 'Quem tratar', 'Retenção e LTV'],
     loading: 'Carregando...', usersA: 'Usuários, controle (A)', convA: 'Conversões, controle', usersB: 'Usuários, variante (B)', convB: 'Conversões, variante',
     rope: 'Menor diferença que importa (pontos percentuais)', pB: 'Chance de B ser melhor', diff: 'Diferença B menos A (95%)', lossA: 'Perda esperada ficando com A', lossB: 'Perda esperada escolhendo B',
+    failed: 'Não foi possível carregar os dados. Recarregue a página para tentar de novo.',
     badCounts: 'Confira os campos: números inteiros, usuários de 1 a 100 milhões e conversões de 0 até o número de usuários do braço.',
     badPlan: 'Confira os campos: conversão de 0,1% a 99%, lift de pelo menos 0,1% (sem passar de 99,9% de conversão na variante) e pelo menos 1 usuário por dia.',
     srm: 'Divisão dos braços (fator de Bayes)', srmOk: 'divisão ok', srmBad: 'divisão suspeita', pts: 'p.p.', post: 'Distribuição a posteriori da taxa de conversão', rate: 'Taxa de conversão',
@@ -119,6 +120,7 @@
     tabs: ['Bayesian calculator', 'Peeking', 'Planner', 'Test archive', 'Who to treat', 'Retention and LTV'],
     loading: 'Loading...', usersA: 'Users, control (A)', convA: 'Conversions, control', usersB: 'Users, variant (B)', convB: 'Conversions, variant',
     rope: 'Smallest difference that matters (percentage points)', pB: 'Chance that B is better', diff: 'Difference B minus A (95%)', lossA: 'Expected loss keeping A', lossB: 'Expected loss choosing B',
+    failed: 'The data could not be loaded. Reload the page to try again.',
     badCounts: 'Check the fields: whole numbers, users from 1 to 100 million and conversions from 0 to the number of users in the arm.',
     badPlan: 'Check the fields: conversion from 0.1% to 99%, a lift of at least 0.1% (without passing 99.9% conversion in the variant) and at least 1 user per day.',
     srm: 'Split between arms (Bayes factor)', srmOk: 'split looks fine', srmBad: 'split is suspect', pts: 'pts', post: 'Posterior distribution of the conversion rate', rate: 'Conversion rate',
@@ -175,7 +177,8 @@
   }
 
   root.appendChild(el('p', {}, T.loading));
-  fetch(root.getAttribute('data-src')).then(function (r) { return r.json(); }).then(build).catch(function (e) { root.innerHTML = '<p>data.json: ' + e + '</p>'; });
+  fetch(root.getAttribute('data-src')).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(build, function () { root.innerHTML = '<p class="abx-dec">' + T.failed + '</p>'; });
 
   function build(D) {
     root.innerHTML = '';
